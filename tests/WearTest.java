@@ -1,0 +1,71 @@
+package pin.live;
+
+public final class WearTest {
+    static final int HOLD=32, ASSIST=4;
+    public static void main(String[] args){
+        WearSwitch sw=new WearSwitch();
+        assert sw.press(ASSIST,false,false,0)==WearSwitch.IGNORE;
+        sw.probe(10);
+        assert sw.press(8,true,false,11)==WearSwitch.IGNORE;
+        assert sw.press(4|16,true,false,12)==WearSwitch.IGNORE;
+        assert sw.press(ASSIST,false,true,13)==WearSwitch.IGNORE;
+        assert sw.press(ASSIST|3,true,true,14)==WearSwitch.FIRST;
+        assert sw.press(ASSIST,true,true,15)==WearSwitch.IGNORE;
+        long firstCue=sw.cueId();
+        assert sw.press(HOLD,true,true,1030)==WearSwitch.IGNORE;
+        assert sw.cueComplete(firstCue,true,1050);
+        assert sw.press(HOLD,true,true,1150)==WearSwitch.SECOND;
+        assert !sw.proven();
+        assert !sw.cueComplete(firstCue,false,1160);
+        assert sw.cueComplete(sw.cueId(),true,1170);
+        assert sw.proven() && !sw.busy();
+        assert sw.press(ASSIST,true,false,1250)==WearSwitch.IGNORE;
+        assert sw.press(ASSIST,true,true,3000)==WearSwitch.START;
+        long first=sw.ticket();
+        assert sw.press(ASSIST,true,true,3050)==WearSwitch.STOP;
+        assert !sw.claim(first,3051,true);
+        assert sw.press(ASSIST,true,true,3100)==WearSwitch.IGNORE;
+        assert sw.press(ASSIST,true,true,4600)==WearSwitch.START;
+        long second=sw.ticket();
+        assert second!=first && !sw.claim(first,4620,true);
+        assert sw.claim(second,4621,true) && !sw.claim(second,4622,true);
+        assert sw.press(16,true,true,4900)==WearSwitch.IGNORE;
+        assert sw.press(ASSIST,true,false,5100)==WearSwitch.STOP;
+        assert !sw.busy();
+        sw.probe(6000);
+        assert !sw.proven();
+        assert sw.press(HOLD,true,false,6001)==WearSwitch.FIRST;
+        assert sw.press(HOLD,true,false,126000)==WearSwitch.IGNORE;
+        assert sw.press(HOLD,true,false,126010)==WearSwitch.IGNORE;
+        assert sw.press(HOLD,true,true,126020)==WearSwitch.START;
+        assert !sw.claim(sw.ticket(),129020,true) && !sw.busy();
+        assert sw.press(HOLD,true,true,140000)==WearSwitch.START;
+        assert !sw.claim(sw.ticket(),140001,false) && !sw.busy();
+        sw.probe(150000);
+        long cancelledCue=sw.cueId();
+        sw.cancel(150010);
+        assert !sw.cueComplete(cancelledCue,true,150020) && !sw.proven();
+        sw.probe(150030);
+        assert sw.press(HOLD,true,false,150040)==WearSwitch.FIRST;
+        assert sw.cueComplete(sw.cueId(),false,150150) && !sw.proven() && !sw.probing(150150);
+        assert sw.press(HOLD,true,false,151020)==WearSwitch.IGNORE;
+        // Command start path: explicit user command, never a system gesture.
+        assert sw.command(152000,false)==-1;
+        long cmd=sw.command(152000,true);
+        assert cmd>=0 && cmd==sw.ticket();
+        assert sw.command(152001,true)==-1;
+        assert !sw.claim(cmd,152001,true);
+        assert !sw.claimCommand(999,152002,true);
+        assert sw.claimCommand(cmd,152002,true);
+        assert !sw.claimCommand(cmd,152003,true);
+        assert sw.command(152004,true)==-1;
+        sw.cancel(152010);
+        assert !sw.busy();
+        assert sw.command(152010,true)==-1;
+        long cmd2=sw.command(153000,true);
+        assert cmd2!=cmd;
+        sw.cancel(153010);
+        assert !sw.claimCommand(cmd2,153020,true) && !sw.busy();
+        System.out.println("Wearable gesture trial, cancellation, role checks and stale starts OK");
+    }
+}
